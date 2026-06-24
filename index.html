@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi-destinations SEM Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@300;400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --pink:#F2007D;--dark:#1E0023;--sand:#FFB511;--aqua:#2ABEB9;--sunset:#441F72;
+  --pink-light:#fbeaf0;--sand-light:#fff8e7;--aqua-light:#e1f5f4;
+  --bg:#f7f7f8;--surface:#ffffff;--border:#e5e5e5;
+  --text:#1a1a1a;--text-2:#555;--text-3:#888;
+  --green:#1D9E75;--green-bg:#e8f8f3;--red:#E24B4A;--red-bg:#fcebeb;
+  --warn:#BA7517;--warn-bg:#faeeda;
+}
+body{font-family:'Ubuntu',sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;min-height:100vh}
+
+/* TOPBAR */
+.topbar{background:var(--dark);padding:0 24px;display:flex;align-items:center;height:52px;gap:16px;position:sticky;top:0;z-index:100;border-bottom:2px solid var(--pink)}
+.topbar-brand{display:flex;align-items:center;gap:10px}
+.topbar-dot{width:8px;height:32px;background:var(--pink);border-radius:2px}
+.topbar-name{color:#fff;font-size:15px;font-weight:500;letter-spacing:-0.2px}
+.topbar-sub{color:rgba(255,255,255,0.45);font-size:12px;margin-left:2px}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.sync-badge{font-size:11px;padding:3px 10px;border-radius:20px;background:rgba(255,255,255,0.1);color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.15)}
+.sync-badge.ok{background:rgba(29,158,117,0.2);color:#5dcaa5;border-color:rgba(29,158,117,0.3)}
+.sync-badge.err{background:rgba(226,75,74,0.2);color:#f09595;border-color:rgba(226,75,74,0.3)}
+.topbar button{background:transparent;border:1px solid rgba(255,255,255,0.2);color:rgba(255,255,255,0.7);padding:5px 12px;border-radius:6px;cursor:pointer;font-size:12px;font-family:inherit;transition:all .15s}
+.topbar button:hover{background:rgba(255,255,255,0.1);color:#fff}
+
+/* LAYOUT */
+.container{max-width:1200px;margin:0 auto;padding:24px}
+
+/* TABS */
+.tabs{display:flex;gap:2px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:4px;margin-bottom:24px;width:fit-content}
+.tab{padding:7px 18px;border-radius:6px;border:none;background:transparent;cursor:pointer;font-size:13px;font-family:inherit;color:var(--text-2);transition:all .15s;font-weight:400}
+.tab.active{background:var(--pink);color:#fff;font-weight:500}
+.tab:not(.active):hover{background:var(--bg)}
+
+/* CARDS GRID */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:24px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+.card.accent{border-left:3px solid var(--pink)}
+.card.warn-card{border-left:3px solid var(--sand)}
+.card.good-card{border-left:3px solid var(--green)}
+.card-label{font-size:11px;color:var(--text-3);margin-bottom:6px;text-transform:uppercase;letter-spacing:.4px;display:flex;align-items:center;gap:4px}
+.card-val{font-size:24px;font-weight:500;color:var(--text);line-height:1}
+.card-delta{font-size:11px;margin-top:5px;min-height:14px}
+.delta-up{color:var(--green)}
+.delta-down{color:var(--red)}
+.delta-neu{color:var(--text-3)}
+.delta-warn{color:var(--warn)}
+
+/* SECTION */
+.section-hdr{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.section-title{font-size:13px;font-weight:500;color:var(--text);text-transform:uppercase;letter-spacing:.5px}
+.section-hdr .line{flex:1;height:1px;background:var(--border)}
+
+/* CHART */
+.chart-wrap{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:24px}
+.chart-legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px}
+.leg-item{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text-2)}
+.leg-swatch{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+.leg-swatch.dashed{background:none;width:18px;height:0;border-top:2px dashed var(--sunset)}
+
+/* TABLE */
+.table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:24px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:900px}
+th{font-size:11px;font-weight:500;color:var(--text-3);text-transform:uppercase;letter-spacing:.4px;padding:10px 14px;text-align:left;border-bottom:1px solid var(--border);background:var(--bg);white-space:nowrap}
+td{padding:9px 14px;border-bottom:1px solid var(--border);color:var(--text)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#fafafa}
+.baseline-row td{color:var(--text-3);font-size:12px;font-style:italic;background:var(--bg)}
+.baseline-row:hover td{background:var(--bg)}
+
+/* PILLS */
+.pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:20px;font-weight:500}
+.pill.good{background:var(--green-bg);color:var(--green)}
+.pill.bad{background:var(--red-bg);color:var(--red)}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.neu{background:var(--bg);color:var(--text-3)}
+
+/* FORM */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:32px}
+.form-section{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px}
+.form-title{font-size:13px;font-weight:500;margin-bottom:16px;display:flex;align-items:center;gap:6px;color:var(--text)}
+.form-row{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px}
+.form-group{display:flex;flex-direction:column;gap:4px}
+.form-group label{font-size:11px;color:var(--text-3);text-transform:uppercase;letter-spacing:.3px}
+.form-group input,.form-group textarea,.form-group select{
+  padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-family:inherit;font-size:13px;color:var(--text);background:var(--bg);outline:none;transition:border-color .15s;width:110px
+}
+.form-group input.wide{width:160px}
+.form-group textarea{width:200px;height:56px;resize:none}
+.form-group input:focus,.form-group textarea:focus{border-color:var(--pink);background:#fff}
+.btn{padding:7px 16px;border-radius:6px;border:none;cursor:pointer;font-family:inherit;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px;transition:all .15s}
+.btn-primary{background:var(--pink);color:#fff}
+.btn-primary:hover{opacity:.9}
+.btn-sec{background:var(--bg);color:var(--text-2);border:1px solid var(--border)}
+.btn-sec:hover{background:var(--border)}
+.form-msg{font-size:12px;color:var(--text-2);margin-top:8px;line-height:1.6}
+.form-msg code{background:var(--bg);padding:2px 6px;border-radius:4px;font-size:11px;word-break:break-all}
+.form-msg a{color:var(--pink);text-decoration:none}
+.form-msg a:hover{text-decoration:underline}
+.csv-area{width:100%;height:90px;font-size:12px;padding:8px;border:1px solid var(--border);border-radius:6px;font-family:monospace;color:var(--text);background:var(--bg);resize:vertical;outline:none}
+.csv-area:focus{border-color:var(--pink);background:#fff}
+
+/* EMPTY */
+.empty{text-align:center;padding:40px;color:var(--text-3)}
+.empty i{font-size:28px;margin-bottom:8px;display:block;opacity:.4}
+
+/* RESPONSIVE */
+@media(max-width:700px){
+  .form-grid{grid-template-columns:1fr}
+  .cards{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-brand">
+    <div class="topbar-dot"></div>
+    <div>
+      <div class="topbar-name">Multi-destinations WL <span class="topbar-sub">SEM Dashboard</span></div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <span class="sync-badge" id="sync-badge"><i class="fa-solid fa-rotate fa-spin" style="font-size:10px"></i> caricamento...</span>
+    <button onclick="loadAll()"><i class="fa-solid fa-rotate-right"></i> Refresh</button>
+    <a href="https://docs.google.com/spreadsheets/d/1YcdkbpASIE7RXJQFmHIXlMplQfZ_ZWyvFh09pB1d1IU/edit" target="_blank" style="color:rgba(255,255,255,0.6);font-size:12px;text-decoration:none;border:1px solid rgba(255,255,255,0.2);padding:5px 12px;border-radius:6px">
+      <i class="fa-solid fa-table-cells-large" style="margin-right:4px"></i>Sheet
+    </a>
+  </div>
+</div>
+
+<div class="container">
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('weekly',this)"><i class="fa-regular fa-calendar-week" style="margin-right:5px"></i>Weekly review</button>
+    <button class="tab" onclick="switchTab('daily',this)"><i class="fa-regular fa-calendar-day" style="margin-right:5px"></i>Daily ops</button>
+    <button class="tab" onclick="switchTab('input',this)"><i class="fa-solid fa-plus" style="margin-right:5px"></i>Inserisci dati</button>
+  </div>
+
+  <!-- WEEKLY TAB -->
+  <div id="tab-weekly">
+    <div id="kpi-cards" class="cards"></div>
+    <div class="section-hdr"><span class="section-title">Trend settimanale</span><div class="line"></div></div>
+    <div class="chart-wrap">
+      <div style="position:relative;height:280px"><canvas id="chartWeekly" role="img" aria-label="Trend settimanale KPI SEM Multi-destinations"></canvas></div>
+      <div class="chart-legend" id="chart-legend"></div>
+    </div>
+    <div class="section-hdr"><span class="section-title">Dati settimanali</span><div class="line"></div></div>
+    <div class="table-wrap" id="weekly-table"></div>
+  </div>
+
+  <!-- DAILY TAB -->
+  <div id="tab-daily" style="display:none">
+    <div id="daily-cards" class="cards"></div>
+    <div class="section-hdr"><span class="section-title">Spesa & click ultimi 14 giorni</span><div class="line"></div></div>
+    <div class="chart-wrap">
+      <div style="position:relative;height:240px"><canvas id="chartDaily" role="img" aria-label="Spesa e click giornalieri"></canvas></div>
+    </div>
+    <div class="section-hdr"><span class="section-title">Dati giornalieri (ultimi 30)</span><div class="line"></div></div>
+    <div class="table-wrap" id="daily-table"></div>
+  </div>
+
+  <!-- INPUT TAB -->
+  <div id="tab-input" style="display:none">
+    <div class="form-grid">
+      <div class="form-section">
+        <div class="form-title"><i class="fa-regular fa-calendar-plus"></i> Aggiungi settimana</div>
+        <div class="form-row">
+          <div class="form-group"><label>Settimana (lun)</label><input type="date" id="w_week_start" class="wide"></div>
+          <div class="form-group"><label>Impressioni</label><input type="number" id="w_impressions" placeholder="28500"></div>
+          <div class="form-group"><label>Click IN</label><input type="number" id="w_clicks_in" placeholder="950"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Spesa €</label><input type="number" id="w_cost" step="0.01" placeholder="645.20"></div>
+          <div class="form-group"><label>QS medio</label><input type="number" id="w_qs_avg" step="0.1" min="1" max="10" placeholder="5.2"></div>
+          <div class="form-group"><label>Lost IS Rank %</label><input type="number" id="w_lost_rank" step="0.1" placeholder="62"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Lost IS Budget %</label><input type="number" id="w_lost_budget" step="0.1" placeholder="2"></div>
+          <div class="form-group"><label>Revenue Core €</label><input type="number" id="w_rev_core" step="0.01" placeholder="18.50"></div>
+          <div class="form-group"><label>Revenue MAL €</label><input type="number" id="w_rev_mal" step="0.01" placeholder="3.20"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>GP €</label><input type="number" id="w_gp" step="0.01" placeholder="-612.00"></div>
+          <div class="form-group"><label>Note operative</label><textarea id="w_notes" placeholder="Es. negative aggiunte, CPC cap alzato..."></textarea></div>
+        </div>
+        <button class="btn btn-primary" onclick="addWeekly()"><i class="fa-solid fa-plus"></i> Aggiungi al Sheet</button>
+        <div class="form-msg" id="w-msg"></div>
+      </div>
+
+      <div>
+        <div class="form-section" style="margin-bottom:16px">
+          <div class="form-title"><i class="fa-regular fa-calendar-day"></i> Aggiungi giorno</div>
+          <div class="form-row">
+            <div class="form-group"><label>Data</label><input type="date" id="d_date" class="wide"></div>
+            <div class="form-group"><label>Impressioni</label><input type="number" id="d_impressions" placeholder="4200"></div>
+            <div class="form-group"><label>Click IN</label><input type="number" id="d_clicks_in" placeholder="140"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>Spesa €</label><input type="number" id="d_cost" step="0.01" placeholder="98.50"></div>
+            <div class="form-group"><label>CPC medio €</label><input type="number" id="d_cpc" step="0.001" placeholder="0.70"></div>
+          </div>
+          <button class="btn btn-primary" onclick="addDaily()"><i class="fa-solid fa-plus"></i> Aggiungi al Sheet</button>
+          <div class="form-msg" id="d-msg"></div>
+        </div>
+
+        <div class="form-section">
+          <div class="form-title"><i class="fa-solid fa-file-import"></i> Import CSV da Google Ads</div>
+          <p style="font-size:12px;color:var(--text-3);margin-bottom:10px">Esporta da Google Ads → Reports → download CSV, incolla qui sotto.</p>
+          <textarea class="csv-area" id="csv-paste" placeholder="Incolla il CSV di Google Ads qui..."></textarea>
+          <button class="btn btn-sec" style="margin-top:8px" onclick="parseCSV()"><i class="fa-solid fa-wand-magic-sparkles"></i> Parse CSV</button>
+          <div class="form-msg" id="csv-msg"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const SHEET_ID = '1YcdkbpASIE7RXJQFmHIXlMplQfZ_ZWyvFh09pB1d1IU';
+const PINK='#F2007D',SAND='#FFB511',AQUA='#2ABEB9',SUNSET='#441F72',GREEN='#1D9E75',RED='#E24B4A';
+let weeklyData=[],dailyData=[],targets={};
+let chartW=null,chartD=null;
+
+async function fetchSheet(range){
+  const url=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&range=${range}&t=${Date.now()}`;
+  const res=await fetch(url);
+  const text=await res.text();
+  const json=JSON.parse(text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\)/)[1]);
+  return json.table;
+}
+
+function tableToRows(table){
+  if(!table||!table.rows)return[];
+  const headers=table.cols.map(c=>c.label||c.id);
+  return table.rows.map(r=>{
+    const obj={};
+    r.c.forEach((cell,i)=>{obj[headers[i]]=cell?cell.v:null;});
+    return obj;
+  });
+}
+
+async function loadAll(){
+  const badge=document.getElementById('sync-badge');
+  badge.innerHTML='<i class="fa-solid fa-rotate fa-spin" style="font-size:10px"></i> caricamento...';
+  badge.className='sync-badge';
+  try{
+    const[wt,dt,tt]=await Promise.all([fetchSheet('weekly'),fetchSheet('daily'),fetchSheet('targets')]);
+    weeklyData=tableToRows(wt).filter(r=>r.week_start);
+    dailyData=tableToRows(dt).filter(r=>r.date);
+    const trows=tableToRows(tt);
+    targets={};
+    trows.forEach(r=>{if(r.metric)targets[r.metric]={base:+r.scenario_base||0,worst:+r.scenario_worst||0};});
+    renderWeekly();renderDaily();
+    const ts=new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
+    badge.innerHTML=`<i class="fa-solid fa-check" style="font-size:10px"></i> ${ts}`;
+    badge.className='sync-badge ok';
+  }catch(e){
+    badge.innerHTML='<i class="fa-solid fa-triangle-exclamation" style="font-size:10px"></i> errore connessione';
+    badge.className='sync-badge err';
+    console.error(e);
+  }
+}
+
+function fmt(v,type='num'){
+  if(v===null||v===undefined||isNaN(v))return'—';
+  if(type==='eur')return'€'+Number(v).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2});
+  if(type==='pct')return Number(v).toFixed(1)+'%';
+  if(type==='cpc')return'€'+Number(v).toFixed(3);
+  if(type==='int')return Math.round(v).toLocaleString('it-IT');
+  return String(v);
+}
+
+function deltaHtml(val,base,higherBetter=true){
+  if(!base||base===0)return'';
+  const pct=((val-base)/Math.abs(base)*100);
+  const up=pct>0;
+  const good=higherBetter?up:!up;
+  const cls=good?'delta-up':'delta-down';
+  const arrow=up?'↑':'↓';
+  return`<span class="${cls}">${arrow} ${Math.abs(pct).toFixed(1)}% vs piano</span>`;
+}
+
+function renderWeekly(){
+  const latest=weeklyData[weeklyData.length-1];
+  if(!latest){
+    document.getElementById('kpi-cards').innerHTML=`<div class="empty" style="grid-column:1/-1"><i class="fa-solid fa-chart-line"></i>Nessun dato settimanale ancora.<br>Vai su "Inserisci dati" per aggiungere la prima settimana.</div>`;
+    document.getElementById('weekly-table').innerHTML='';
+    return;
+  }
+  const cpc=latest.clicks_in>0?latest.cost/latest.clicks_in:null;
+  const rev=(+latest.revenue_core||0)+(+latest.revenue_mal||0);
+  const roas=rev>0&&latest.cost>0?rev/latest.cost*100:null;
+  const tb=targets;
+  const kpis=[
+    {label:'Impressioni',val:fmt(latest.impressions,'int'),delta:deltaHtml(latest.impressions,(tb.clicks_in_monthly?.base||0)*7,true),cls:''},
+    {label:'Click IN',val:fmt(latest.clicks_in,'int'),delta:deltaHtml(latest.clicks_in,(tb.clicks_in_monthly?.base||0)/4.3,true),cls:'accent'},
+    {label:'CPC effettivo',val:fmt(cpc,'cpc'),delta:deltaHtml(cpc,tb.cpc_avg?.base,false),cls:''},
+    {label:'Spesa',val:fmt(latest.cost,'eur'),delta:'',cls:''},
+    {label:'QS medio',val:latest.qs_avg?Number(latest.qs_avg).toFixed(1):'—',
+      delta:latest.qs_avg>=6?'<span class="delta-up">✓ target raggiunto</span>':'<span class="delta-neu">target 6–7</span>',cls:'accent'},
+    {label:'Lost IS Rank',val:fmt(latest.lost_is_rank,'pct'),
+      delta:latest.lost_is_rank>70?'<span class="delta-down">alta perdita impression</span>':'<span class="delta-up">✓ ok</span>',cls:''},
+    {label:'Lost IS Budget',val:fmt(latest.lost_is_budget,'pct'),
+      delta:latest.lost_is_budget>5?'<span class="delta-warn">⚠ budget limitante</span>':'<span class="delta-up">✓ ok</span>',
+      cls:latest.lost_is_budget>5?'warn-card':''},
+    {label:'Revenue Core+MAL',val:fmt(rev,'eur'),delta:'',cls:''},
+    {label:'GP',val:fmt(latest.gp,'eur'),
+      delta:latest.gp<0?'<span class="delta-down">in perdita (atteso)</span>':'<span class="delta-up">positivo</span>',cls:''},
+    {label:'ROAS',val:roas?roas.toFixed(1)+'%':'—',delta:deltaHtml(roas,tb.roas_pct?.base,true),cls:'accent'},
+  ];
+  document.getElementById('kpi-cards').innerHTML=kpis.map(k=>`
+    <div class="card ${k.cls}">
+      <div class="card-label">${k.label}</div>
+      <div class="card-val">${k.val}</div>
+      <div class="card-delta">${k.delta||'&nbsp;'}</div>
+    </div>`).join('');
+  renderWeeklyChart();renderWeeklyTable();
+}
+
+function getWeek(d){
+  const jan1=new Date(d.getFullYear(),0,1);
+  return Math.ceil(((d-jan1)/86400000+jan1.getDay()+1)/7);
+}
+
+function renderWeeklyChart(){
+  if(chartW)chartW.destroy();
+  const labels=weeklyData.map(r=>{
+    const d=r.week_start instanceof Date?r.week_start:new Date(r.week_start);
+    return`W${getWeek(d)}`;
+  });
+  const baseClicks=targets.clicks_in_monthly?.base?
+    Array(labels.length).fill(+(targets.clicks_in_monthly.base/4.3).toFixed(0)):[];
+  document.getElementById('chart-legend').innerHTML=`
+    <div class="leg-item"><span class="leg-swatch" style="background:${PINK}99"></span>Click IN</div>
+    <div class="leg-item"><span class="leg-swatch" style="background:${SAND}99"></span>Spesa €</div>
+    <div class="leg-item"><span class="leg-swatch" style="background:${AQUA}99"></span>Revenue Core+MAL €</div>
+    <div class="leg-item"><span class="leg-swatch dashed"></span>Baseline Click IN</div>`;
+  chartW=new Chart(document.getElementById('chartWeekly'),{
+    type:'bar',
+    data:{labels,datasets:[
+      {label:'Click IN',data:weeklyData.map(r=>r.clicks_in||0),backgroundColor:PINK+'99',yAxisID:'y'},
+      {label:'Spesa €',data:weeklyData.map(r=>r.cost||0),backgroundColor:SAND+'99',yAxisID:'y'},
+      {label:'Revenue €',data:weeklyData.map(r=>(+r.revenue_core||0)+(+r.revenue_mal||0)),backgroundColor:AQUA+'99',yAxisID:'y'},
+      {label:'Baseline',data:baseClicks,type:'line',borderColor:SUNSET,borderDash:[6,4],pointRadius:0,fill:false,yAxisID:'y',borderWidth:2},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{font:{size:11,family:'Ubuntu'}},grid:{display:false}},
+        y:{ticks:{font:{size:11,family:'Ubuntu'},callback:v=>v>=1000?(v/1000).toFixed(1)+'k':v},grid:{color:'rgba(0,0,0,0.06)'}}
+      }}
+  });
+}
+
+function renderWeeklyTable(){
+  if(!weeklyData.length){document.getElementById('weekly-table').innerHTML='';return;}
+  const tb=targets;
+  const baseRow=`<tr class="baseline-row">
+    <td colspan="2">Piano base (scenario base)</td>
+    <td>${fmt(tb.clicks_in_monthly?.base?(tb.clicks_in_monthly.base/4.3).toFixed(0):null,'int')}</td>
+    <td>—</td><td>${fmt(tb.cpc_avg?.base,'cpc')}</td>
+    <td>—</td><td>—</td><td>—</td><td>—</td>
+    <td>${fmt(tb.revenue_monthly?.base?(tb.revenue_monthly.base/4.3).toFixed(1):null,'eur')}</td>
+    <td>—</td><td>${fmt(tb.roas_pct?.base,'pct')}</td><td></td>
+  </tr>`;
+  const rows=weeklyData.map(r=>{
+    const cpc=r.clicks_in>0?r.cost/r.clicks_in:null;
+    const rev=(+r.revenue_core||0)+(+r.revenue_mal||0);
+    const roas=rev>0&&r.cost>0?rev/r.cost*100:null;
+    const roasCls=roas!==null?(roas>10?'good':'bad'):'neu';
+    const qsCls=r.qs_avg>=6?'good':'';
+    const d=r.week_start instanceof Date?r.week_start:new Date(r.week_start);
+    const wk=`W${getWeek(d)} ${d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'})}`;
+    return`<tr>
+      <td style="white-space:nowrap">${wk}</td>
+      <td>${fmt(r.impressions,'int')}</td>
+      <td>${fmt(r.clicks_in,'int')}</td>
+      <td>${fmt(r.cost,'eur')}</td>
+      <td>${fmt(cpc,'cpc')}</td>
+      <td>${r.qs_avg?`<span class="pill ${qsCls}">${Number(r.qs_avg).toFixed(1)}</span>`:'—'}</td>
+      <td>${fmt(r.lost_is_rank,'pct')}</td>
+      <td>${fmt(r.lost_is_budget,'pct')}</td>
+      <td>${fmt(r.revenue_core,'eur')}</td>
+      <td>${fmt(rev,'eur')}</td>
+      <td>${fmt(r.gp,'eur')}</td>
+      <td>${roas!==null?`<span class="pill ${roasCls}">${roas.toFixed(1)}%</span>`:'—'}</td>
+      <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-3)" title="${r.notes||''}">${r.notes||''}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('weekly-table').innerHTML=`<table>
+    <thead><tr>
+      <th>Settimana</th><th>Impressioni</th><th>Click IN</th><th>Spesa</th><th>CPC eff.</th>
+      <th>QS</th><th>Lost IS Rank</th><th>Lost IS Budget</th>
+      <th>Rev Core</th><th>Rev Core+MAL</th><th>GP</th><th>ROAS</th><th>Note</th>
+    </tr></thead>
+    <tbody>${baseRow}${rows}</tbody>
+  </table>`;
+}
+
+function renderDaily(){
+  if(!dailyData.length){
+    document.getElementById('daily-cards').innerHTML=`<div class="empty" style="grid-column:1/-1"><i class="fa-solid fa-calendar-xmark"></i>Nessun dato giornaliero ancora.</div>`;
+    document.getElementById('daily-table').innerHTML='';
+    return;
+  }
+  const today=dailyData[dailyData.length-1];
+  const prev=dailyData[dailyData.length-2];
+  const cards=[
+    {label:'Impressioni oggi',val:fmt(today.impressions,'int'),delta:prev?deltaHtml(today.impressions,prev.impressions,true):'',cls:''},
+    {label:'Click IN oggi',val:fmt(today.clicks_in,'int'),delta:prev?deltaHtml(today.clicks_in,prev.clicks_in,true):'',cls:'accent'},
+    {label:'CPC medio oggi',val:fmt(today.cpc_avg,'cpc'),delta:prev?deltaHtml(today.cpc_avg,prev.cpc_avg,false):'',cls:''},
+    {label:'Spesa oggi',val:fmt(today.cost,'eur'),delta:'',cls:''},
+  ];
+  document.getElementById('daily-cards').innerHTML=cards.map(k=>`
+    <div class="card ${k.cls}">
+      <div class="card-label">${k.label}</div>
+      <div class="card-val">${k.val}</div>
+      <div class="card-delta">${k.delta||'&nbsp;'}</div>
+    </div>`).join('');
+  renderDailyChart();renderDailyTable();
+}
+
+function renderDailyChart(){
+  if(chartD)chartD.destroy();
+  const last14=dailyData.slice(-14);
+  const labels=last14.map(r=>{
+    const d=r.date instanceof Date?r.date:new Date(r.date);
+    return d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'});
+  });
+  chartD=new Chart(document.getElementById('chartDaily'),{
+    type:'bar',
+    data:{labels,datasets:[
+      {label:'Spesa €',data:last14.map(r=>r.cost||0),backgroundColor:PINK+'99',yAxisID:'y'},
+      {label:'Click IN',data:last14.map(r=>r.clicks_in||0),type:'line',borderColor:SAND,pointBackgroundColor:SAND,yAxisID:'y2',tension:.3},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{font:{size:11,family:'Ubuntu'}},grid:{display:false}},
+        y:{ticks:{font:{size:11,family:'Ubuntu'}},grid:{color:'rgba(0,0,0,0.06)'},title:{display:true,text:'Spesa €',font:{size:10}}},
+        y2:{position:'right',ticks:{font:{size:11,family:'Ubuntu'}},grid:{display:false},title:{display:true,text:'Click IN',font:{size:10}}}
+      }}
+  });
+}
+
+function renderDailyTable(){
+  const rows=[...dailyData].reverse().slice(0,30).map(r=>{
+    const d=r.date instanceof Date?r.date:new Date(r.date);
+    return`<tr>
+      <td>${d.toLocaleDateString('it-IT',{weekday:'short',day:'2-digit',month:'2-digit'})}</td>
+      <td>${fmt(r.impressions,'int')}</td>
+      <td>${fmt(r.clicks_in,'int')}</td>
+      <td>${fmt(r.cost,'eur')}</td>
+      <td>${fmt(r.cpc_avg,'cpc')}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('daily-table').innerHTML=`<table>
+    <thead><tr><th>Data</th><th>Impressioni</th><th>Click IN</th><th>Spesa</th><th>CPC medio</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+function addWeekly(){
+  const w=document.getElementById('w_week_start').value;
+  if(!w){document.getElementById('w-msg').textContent='⚠ Inserisci la data di inizio settimana.';return;}
+  const vals=[w,
+    document.getElementById('w_impressions').value,
+    document.getElementById('w_clicks_in').value,
+    document.getElementById('w_cost').value,
+    document.getElementById('w_qs_avg').value,
+    document.getElementById('w_lost_rank').value,
+    document.getElementById('w_lost_budget').value,
+    document.getElementById('w_rev_core').value,
+    document.getElementById('w_rev_mal').value,
+    document.getElementById('w_gp').value,
+    document.getElementById('w_notes').value,
+  ];
+  document.getElementById('w-msg').innerHTML=`Copia questa riga nel foglio <strong>weekly</strong>:<br>
+  <code>${vals.join(' | ')}</code><br>
+  <a href="https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit#gid=0" target="_blank">↗ Apri Sheet weekly</a>`;
+}
+
+function addDaily(){
+  const d=document.getElementById('d_date').value;
+  if(!d){document.getElementById('d-msg').textContent='⚠ Inserisci la data.';return;}
+  const vals=[d,
+    document.getElementById('d_impressions').value,
+    document.getElementById('d_clicks_in').value,
+    document.getElementById('d_cost').value,
+    document.getElementById('d_cpc').value,
+  ];
+  document.getElementById('d-msg').innerHTML=`Copia questa riga nel foglio <strong>daily</strong>:<br>
+  <code>${vals.join(' | ')}</code><br>
+  <a href="https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit#gid=1" target="_blank">↗ Apri Sheet daily</a>`;
+}
+
+function parseCSV(){
+  const raw=document.getElementById('csv-paste').value.trim();
+  const msg=document.getElementById('csv-msg');
+  if(!raw){msg.textContent='⚠ Incolla prima il CSV.';return;}
+  const lines=raw.split('\n').filter(l=>l.trim());
+  if(lines.length<2){msg.textContent='⚠ CSV non valido (meno di 2 righe).';return;}
+  const sep=lines[0].includes('\t')?'\t':',';
+  const headers=lines[0].split(sep).map(h=>h.trim().toLowerCase().replace(/[^a-z0-9_]/g,'_'));
+  const rows=lines.slice(1).map(l=>{
+    const cells=l.split(sep);
+    const obj={};
+    headers.forEach((h,i)=>obj[h]=cells[i]?.trim().replace(/^"|"$/g,''));
+    return obj;
+  });
+  const clickH=headers.find(h=>h.includes('click')&&!h.includes('through'));
+  const impH=headers.find(h=>h.includes('impr'));
+  const costH=headers.find(h=>h.includes('cost')&&!h.includes('conv'));
+  const cpcH=headers.find(h=>h.includes('cpc')||h.includes('avg__cpc'));
+  const dateH=headers.find(h=>h==='day'||h==='date'||h.includes('date'));
+  msg.innerHTML=`✓ ${rows.length} righe. Colonne trovate: date=<code>${dateH||'?'}</code> clicks=<code>${clickH||'?'}</code> impr=<code>${impH||'?'}</code> cost=<code>${costH||'?'}</code> cpc=<code>${cpcH||'?'}</code><br>
+  Prime 3 righe da incollare nel foglio <strong>daily</strong>:<br>
+  <code>${rows.slice(0,3).map(r=>[r[dateH],r[impH],r[clickH],r[costH],r[cpcH]].join(' | ')).join('<br>')}</code>
+  ${rows.length>3?`<br>...e altre ${rows.length-3} righe`:''}`;
+}
+
+function switchTab(name,btn){
+  ['weekly','daily','input'].forEach(t=>{
+    document.getElementById('tab-'+t).style.display=t===name?'':'none';
+  });
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+const today=new Date().toISOString().split('T')[0];
+document.getElementById('w_week_start').value=today;
+document.getElementById('d_date').value=today;
+
+loadAll();
+</script>
+</body>
+</html>
